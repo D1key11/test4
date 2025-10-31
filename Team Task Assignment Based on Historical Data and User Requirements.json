@@ -1,0 +1,287 @@
+{
+  "name": "Team Task Assignment Based on Historical Data and User Requirements",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "task-assignment",
+        "responseMode": "streaming",
+        "options": {}
+      },
+      "id": "92e730f2-ea67-43e7-8a3b-0f79869582e7",
+      "name": "Receive Webhook Data",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -768,
+        536
+      ],
+      "webhookId": "7fb3909e-6fe6-41ce-92ff-145c8ef77d28"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": []
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "581963e0-56fe-4f75-a990-d9753866fecc",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -544,
+        536
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "分析团队历史任务分配、成员能力及用户需求，以最优方式将任务分配给每位团队成员。",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "作为一名智能任务分配助手，我将根据历史任务数据、团队成员技能与空闲时间以及当前用户需求，以最高效的方式分配任务。我会综合考虑工作量平衡、技能匹配度及过往表现等因素。给每个人分配完任务时记得进行换行。\n按个人分配的的返回内容是，text文字即可：\n    姓名：小明\n    成员id: XXX\n    学号：20242020\n    任务1：\n    标题：XXX\n    分配理由：XXX\n    工作内容：XXX\n    工作步骤：XXX\n    可验证输出：XXX\n    任务截止时间：XXX (格式要求YYYY-MM-DD HH:mm:ss)\n    任务2：\n     ....."
+        }
+      },
+      "id": "8236145f-399f-46ac-bd61-2589d66878f1",
+      "name": "AI Task Assignment Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        352,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "3fbc089b-e2c0-498c-86d3-c74a9778eca6",
+      "name": "Return Task Assignments",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        704,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "team_members",
+        "returnAll": true,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "team_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.body.team_id }}"
+            },
+            {
+              "keyName": "is_active",
+              "condition": "eq",
+              "keyValue": "true"
+            }
+          ]
+        }
+      },
+      "id": "cde17313-8610-40f2-ad1d-fd4f798a71ae",
+      "name": "Get Team Members",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        440
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "5VlwubOxffVKhiB9",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "historical_tasks",
+        "returnAll": true,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "team_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Receive Webhook Data').item.json.body.team_id }}"
+            }
+          ]
+        }
+      },
+      "id": "26d9979c-a436-4347-a0ea-1217b2fe5159",
+      "name": "Get Historical Tasks",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        656
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "5VlwubOxffVKhiB9",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "5a828534-a2d6-4482-9771-577662a39070",
+      "name": "Merge Team Data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -112,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get webhook data from Workflow Configuration node\nconst webhookData = $('Workflow Configuration').first().json;\n\n// Get all items from input\nconst allItems = $input.all();\n\n// Separate items into teamMembers and historicalTasks\nconst teamMembers = [];\nconst historicalTasks = [];\n\nfor (const item of allItems) {\n  if (item.json.user_name) {\n    // This is a team member\n    teamMembers.push(item.json);\n  } else if (item.json.task_title) {\n    // This is a historical task\n    historicalTasks.push(item.json);\n  }\n}\n\n// Create AI context object\nconst aiContext = {\n  userRequirement: webhookData.body.userRequirement,\n  projectId: webhookData.body.project_id,\n  teamId: webhookData.body.team_id,\n  teamMembers: teamMembers,\n  historicalTasks: historicalTasks\n};\n\n// Return single item with aiContext\nreturn [{ json: aiContext }];"
+      },
+      "id": "894521ee-57b9-47b3-96c6-92e24eda479d",
+      "name": "Prepare AI Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        352,
+        736
+      ],
+      "id": "5c376f97-c140-44fc-a32f-f469f35d5582",
+      "name": "DeepSeek Chat Model",
+      "credentials": {
+        "deepSeekApi": {
+          "id": "3R3ftSQKd4vKHOvn",
+          "name": "DeepSeek account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Receive Webhook Data": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration": {
+      "main": [
+        [
+          {
+            "node": "Get Historical Tasks",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Team Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Context": {
+      "main": [
+        [
+          {
+            "node": "AI Task Assignment Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Task Assignment Agent": {
+      "main": [
+        [
+          {
+            "node": "Return Task Assignments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Team Members": {
+      "main": [
+        [
+          {
+            "node": "Merge Team Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Historical Tasks": {
+      "main": [
+        [
+          {
+            "node": "Merge Team Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Team Data": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Task Assignment Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "95689d4f-c4db-422e-8f06-f829eab57406",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fdc8560af7414e39f59f5e8adda42d5b31c2f3b1833143aaa665e4ba47fabad2"
+  },
+  "id": "ddFWo48h3Ou6sQVc",
+  "tags": []
+}

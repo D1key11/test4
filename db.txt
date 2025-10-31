@@ -1,0 +1,7 @@
+CREATE TABLE historical_tasks (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    project_id VARCHAR(100) NOT NULL COMMENT '项目ID',
+    team_id VARCHAR(100) NOT NULL COMMENT '团队ID',
+    user_id VARCHAR(100) NOT NULL COMMENT '用户ID',
+    task_title VARCHAR(200) NOT NULL COMMENT '任务标题'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='历史任务分配记录表';
